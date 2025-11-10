@@ -1,0 +1,964 @@
+**************************************************************************************************************************************************************************1
+Ass1 caesar
+
+def encrypt_caesar(plaintext, shift):
+    ciphertext = ""
+    for char in plaintext:
+        if char.isalpha():
+            base = ord('A') if char.isupper() else ord('a')
+            ciphertext += chr((ord(char) - base + shift) % 26 + base)
+        else:
+            ciphertext += char
+    return ciphertext
+
+def decrypt_caesar(ciphertext, shift):
+    return encrypt_caesar(ciphertext, -shift)
+
+# Test
+message = "HELLO WORLD"
+shift = 3
+encrypted = encrypt_caesar(message, shift)
+decrypted = decrypt_caesar(encrypted, shift)
+
+print("Original:", message)
+print("Encrypted:", encrypted)
+print("Decrypted:", decrypted)
+
+
+*************************************************************************************************************
+playfair
+
+def create_playfair_matrix(keyword):
+    keyword = keyword.upper().replace("J", "I")
+    matrix = []
+    used = set()
+
+    for char in keyword:
+        if char not in used and char.isalpha():
+            used.add(char)
+            matrix.append(char)
+
+    for char in "ABCDEFGHIKLMNOPQRSTUVWXYZ":  # J is merged with I
+        if char not in used:
+            used.add(char)
+            matrix.append(char)
+
+    # Convert flat list to 5x5 grid
+    return [matrix[i:i+5] for i in range(0, 25, 5)]
+
+def find_position(matrix, char):
+    for row in range(5):
+        for col in range(5):
+            if matrix[row][col] == char:
+                return row, col
+    return None, None
+
+def prepare_text(text):
+    text = text.upper().replace("J", "I")
+    prepared = ""
+    i = 0
+    while i < len(text):
+        a = text[i]
+        b = text[i + 1] if (i + 1 < len(text)) else "X"
+
+        if a == b:
+            prepared += a + "X"
+            i += 1
+        else:
+            prepared += a + b
+            i += 2
+    if len(prepared) % 2 != 0:
+        prepared += "X"
+    return prepared
+
+def encrypt_pair(matrix, a, b):
+    row1, col1 = find_position(matrix, a)
+    row2, col2 = find_position(matrix, b)
+
+    if row1 == row2:
+        return matrix[row1][(col1 + 1) % 5] + matrix[row2][(col2 + 1) % 5]
+    elif col1 == col2:
+        return matrix[(row1 + 1) % 5][col1] + matrix[(row2 + 1) % 5][col2]
+    else:
+        return matrix[row1][col2] + matrix[row2][col1]
+
+def decrypt_pair(matrix, a, b):
+    row1, col1 = find_position(matrix, a)
+    row2, col2 = find_position(matrix, b)
+
+    if row1 == row2:
+        return matrix[row1][(col1 - 1) % 5] + matrix[row2][(col2 - 1) % 5]
+    elif col1 == col2:
+        return matrix[(row1 - 1) % 5][col1] + matrix[(row2 - 1) % 5][col2]
+    else:
+        return matrix[row1][col2] + matrix[row2][col1]
+
+def encrypt_playfair(plaintext, keyword):
+    matrix = create_playfair_matrix(keyword)
+    text = prepare_text(plaintext)
+    encrypted = ""
+
+    for i in range(0, len(text), 2):
+        encrypted += encrypt_pair(matrix, text[i], text[i+1])
+    return encrypted
+
+def decrypt_playfair(ciphertext, keyword):
+    matrix = create_playfair_matrix(keyword)
+    decrypted = ""
+
+    for i in range(0, len(ciphertext), 2):
+        decrypted += decrypt_pair(matrix, ciphertext[i], ciphertext[i+1])
+    return decrypted
+
+# Test
+keyword = "MONARCHY"
+message = "HELLO"
+encrypted = encrypt_playfair(message, keyword)
+decrypted = decrypt_playfair(encrypted, keyword)
+
+print("Keyword:", keyword)
+print("Original Message:", message)
+print("Encrypted:", encrypted)
+print("Decrypted:", decrypted)
+
+
+******************************************************************************************************************
+import math
+
+# ===================== PLAYFAIR CIPHER =====================
+
+def generate_playfair_matrix(key):
+    key = key.upper().replace("J", "I")
+    matrix = []
+    used = set()
+    for c in key:
+        if c not in used and c.isalpha():
+            used.add(c)
+            matrix.append(c)
+    for c in "ABCDEFGHIKLMNOPQRSTUVWXYZ":
+        if c not in used:
+            matrix.append(c)
+    return [matrix[i:i+5] for i in range(0, 25, 5)]
+
+def find_position(matrix, ch):
+    for i in range(5):
+        for j in range(5):
+            if matrix[i][j] == ch:
+                return i, j
+    return None
+
+def playfair_encrypt(text, key):
+    matrix = generate_playfair_matrix(key)
+    text = text.upper().replace("J", "I").replace(" ", "")
+    pairs = []
+    i = 0
+    while i < len(text):
+        a = text[i]
+        b = text[i+1] if i+1 < len(text) else 'X'
+        if a == b:
+            b = 'X'
+            i += 1
+        else:
+            i += 2
+        pairs.append((a, b))
+
+    cipher = ""
+    for a, b in pairs:
+        r1, c1 = find_position(matrix, a)
+        r2, c2 = find_position(matrix, b)
+        if r1 == r2:
+            cipher += matrix[r1][(c1+1)%5] + matrix[r2][(c2+1)%5]
+        elif c1 == c2:
+            cipher += matrix[(r1+1)%5][c1] + matrix[(r2+1)%5][c2]
+        else:
+            cipher += matrix[r1][c2] + matrix[r2][c1]
+    return cipher
+
+def playfair_decrypt(cipher, key):
+    matrix = generate_playfair_matrix(key)
+    cipher = cipher.upper().replace(" ", "")
+    plain = ""
+    for i in range(0, len(cipher), 2):
+        a, b = cipher[i], cipher[i+1]
+        r1, c1 = find_position(matrix, a)
+        r2, c2 = find_position(matrix, b)
+        if r1 == r2:
+            plain += matrix[r1][(c1-1)%5] + matrix[r2][(c2-1)%5]
+        elif c1 == c2:
+            plain += matrix[(r1-1)%5][c1] + matrix[(r2-1)%5][c2]
+        else:
+            plain += matrix[r1][c2] + matrix[r2][c1]
+    return plain
+
+# ===================== VIGENERE CIPHER =====================
+
+def vigenere_encrypt(text, key):
+    text, key = text.upper(), key.upper()
+    cipher = ""
+    for i, ch in enumerate(text):
+        if ch.isalpha():
+            cipher += chr((ord(ch) + ord(key[i % len(key)]) - 2*ord('A')) % 26 + ord('A'))
+        else:
+            cipher += ch
+    return cipher
+
+def vigenere_decrypt(cipher, key):
+    cipher, key = cipher.upper(), key.upper()
+    plain = ""
+    for i, ch in enumerate(cipher):
+        if ch.isalpha():
+            plain += chr((ord(ch) - ord(key[i % len(key)]) + 26) % 26 + ord('A'))
+        else:
+            plain += ch
+    return plain
+
+# ===================== COLUMNAR CIPHER =====================
+
+def columnar_encrypt(text, key):
+    text = text.replace(" ", "").upper()
+    col = len(key)
+    row = math.ceil(len(text)/col)
+    fill = row*col - len(text)
+    text += 'X'*fill
+    arr = [text[i:i+col] for i in range(0, len(text), col)]
+    order = sorted(range(len(key)), key=lambda x: key[x])
+    cipher = ''.join(''.join(row[i] for row in arr) for i in order)
+    return cipher
+
+def columnar_decrypt(cipher, key):
+    col = len(key)
+    row = math.ceil(len(cipher)/col)
+    order = sorted(range(len(key)), key=lambda x: key[x])
+    arr = ['']*row
+    k = 0
+    for i in order:
+        for r in range(row):
+            if k < len(cipher):
+                arr[r] += cipher[k]
+                k += 1
+    plain = ''.join(arr)
+    return plain
+
+# ===================== RAIL FENCE CIPHER =====================
+
+def rail_fence_encrypt(text, rails):
+    text = text.replace(" ", "")
+    fence = [''] * rails
+    rail, step = 0, 1
+    for ch in text:
+        fence[rail] += ch
+        if rail == 0: step = 1
+        elif rail == rails-1: step = -1
+        rail += step
+    return ''.join(fence)
+
+def rail_fence_decrypt(cipher, rails):
+    pattern = list(range(rails)) + list(range(rails-2, 0, -1))
+    pos = sorted(range(len(cipher)), key=lambda x: pattern[x % len(pattern)])
+    plain = [''] * len(cipher)
+    k = 0
+    for i in pos:
+        plain[i] = cipher[k]
+        k += 1
+    return ''.join(plain)
+
+# ===================== MAIN DEMO =====================
+if _name_ == "_main_":
+    text = input("Enter the text: ")
+    key = input("Enter the key: ")
+
+    print("\n--- PLAYFAIR ---")
+    c = playfair_encrypt(text, key)
+    print("Encrypted:", c)
+    print("Decrypted:", playfair_decrypt(c, key))
+
+    print("\n--- VIGENERE ---")
+    c = vigenere_encrypt(text, key)
+    print("Encrypted:", c)
+    print("Decrypted:", vigenere_decrypt(c, key))
+
+    print("\n--- COLUMNAR ---")
+    c = columnar_encrypt(text, key)
+    print("Encrypted:", c)
+    print("Decrypted:", columnar_decrypt(c, key))
+
+    print("\n--- RAIL FENCE ---")
+    c = rail_fence_encrypt(text, 3)
+    print("Encrypted:", c)
+    print("Decrypted:", rail_fence_decrypt(c, 3))
+
+
+************************************************************************************************************
+vigenere
+
+# Function to create a full-length key
+def generate_key(message, keyword):
+    key = ""
+    keyword_length = len(keyword)
+    for i in range(len(message)):
+        if message[i].isalpha():
+            key += keyword[i % keyword_length]
+        else:
+            key += message[i]  # Keep spaces or symbols same
+    return key
+
+# Function to encrypt the message
+def encrypt_vigenere(message, keyword):
+    key = generate_key(message, keyword)
+    encrypted = ""
+    for m, k in zip(message, key):
+        if m.isalpha():
+            base = ord('A') if m.isupper() else ord('a')
+            shift = ord(k.upper()) - ord('A')
+            encrypted += chr((ord(m) - base + shift) % 26 + base)
+        else:
+            encrypted += m
+    return encrypted
+
+# Function to decrypt the message
+def decrypt_vigenere(ciphertext, keyword):
+    key = generate_key(ciphertext, keyword)
+    decrypted = ""
+    for c, k in zip(ciphertext, key):
+        if c.isalpha():
+            base = ord('A') if c.isupper() else ord('a')
+            shift = ord(k.upper()) - ord('A')
+            decrypted += chr((ord(c) - base - shift) % 26 + base)
+        else:
+            decrypted += c
+    return decrypted
+
+# Test the functions
+message = "HELLO WORLD"
+keyword = "KEY"
+encrypted = encrypt_vigenere(message, keyword)
+decrypted = decrypt_vigenere(encrypted, keyword)
+
+print("Original:", message)
+print("Encrypted:", encrypted)
+print("Decrypted:", decrypted)
+
+****************************************************************************************************************************************************************************2
+Ass2 - AES DES
+
+from Crypto.Cipher import AES, DES
+from Crypto.Random import get_random_bytes
+from Crypto.Util.Padding import pad, unpad
+
+# AES Encryption
+def encrypt_aes(plain_text, key):
+    cipher = AES.new(key, AES.MODE_CBC)
+    ct_bytes = cipher.encrypt(pad(plain_text.encode(), AES.block_size))
+    return cipher.iv, ct_bytes
+
+# AES Decryption
+def decrypt_aes(cipher_text, key, iv):
+    cipher = AES.new(key, AES.MODE_CBC, iv)
+    pt = unpad(cipher.decrypt(cipher_text), AES.block_size)
+    return pt.decode()
+
+# DES Encryption
+def encrypt_des(plain_text, key):
+    cipher = DES.new(key, DES.MODE_CBC)
+    ct_bytes = cipher.encrypt(pad(plain_text.encode(), DES.block_size))
+    return cipher.iv, ct_bytes
+
+# DES Decryption
+def decrypt_des(cipher_text, key, iv):
+    cipher = DES.new(key, DES.MODE_CBC, iv)
+    pt = unpad(cipher.decrypt(cipher_text), DES.block_size)
+    return pt.decode()
+
+# Main Program
+if __name__ == "__main__":
+    print("Choose encryption algorithm:")
+    print("1. AES (128-bit key)")
+    print("2. DES (64-bit key)")
+
+    choice = input("Enter choice (1 or 2): ").strip()
+    text = input("\nEnter text to encrypt: ")
+
+    if choice == '1':
+        # AES - 16 bytes = 128-bit key
+        key = get_random_bytes(16)
+        iv, cipher_text = encrypt_aes(text, key)
+
+        print("\n=== AES Encryption ===")
+        print("Encrypted (bytes):", cipher_text)
+        print("IV:", iv)
+        print("Key:", key)
+
+        decrypted_text = decrypt_aes(cipher_text, key, iv)
+        print("\nDecrypted text:", decrypted_text)
+
+    elif choice == '2':
+        # DES - 8 bytes = 64-bit key
+        key = get_random_bytes(8)
+        iv, cipher_text = encrypt_des(text, key)
+
+        print("\n=== DES Encryption ===")
+        print("Encrypted (bytes):", cipher_text)
+        print("IV:", iv)
+        print("Key:", key)
+
+        decrypted_text = decrypt_des(cipher_text, key, iv)
+        print("\nDecrypted text:", decrypted_text)
+
+    else:
+        print("Invalid choice! Please run again and select 1 or 2.")
+
+
+*****************************************************************************************************************************************************************************3
+Ass3- RSA Diffie hellman
+
+import random
+import math
+
+# ===============================
+# === PRIME CHECKING FUNCTION ===
+# ===============================
+def is_prime(num):
+    if num <= 1:
+        return False
+    if num <= 3:
+        return True
+    if num % 2 == 0 or num % 3 == 0:
+        return False
+    i = 5
+    while i * i <= num:
+        if num % i == 0 or num % (i + 2) == 0:
+            return False
+        i += 6
+    return True
+
+# =============================
+# === GCD AND MOD INVERSE ===
+# =============================
+def gcd(a, b):
+    while b != 0:
+        a, b = b, a % b
+    return a
+
+def mod_inverse(e, phi):
+    def extended_gcd(a, b):
+        if b == 0:
+            return (a, 1, 0)
+        gcd_val, x1, y1 = extended_gcd(b, a % b)
+        x = y1
+        y = x1 - (a // b) * y1
+        return gcd_val, x, y
+
+    gcd_val, x, y = extended_gcd(e, phi)
+    if gcd_val != 1:
+        return None
+    else:
+        return x % phi
+
+# =======================
+# === RSA ALGORITHM ====
+# =======================
+def generate_prime_candidate(start=100, end=300):
+    while True:
+        num = random.randint(start, end)
+        if is_prime(num):
+            return num
+
+def generate_keys():
+    p = generate_prime_candidate()
+    q = generate_prime_candidate()
+    while q == p:
+        q = generate_prime_candidate()
+
+    n = p * q
+    phi = (p - 1) * (q - 1)
+
+    e = 3
+    while e < phi:
+        if gcd(e, phi) == 1:
+            break
+        e += 2
+
+    d = mod_inverse(e, phi)
+    return ((e, n), (d, n))
+
+def encrypt(public_key, plaintext):
+    e, n = public_key
+    cipher = [pow(ord(char), e, n) for char in plaintext]
+    return cipher
+
+def decrypt(private_key, ciphertext):
+    d, n = private_key
+    plain = [chr(pow(char_code, d, n)) for char_code in ciphertext]
+    return ''.join(plain)
+
+# ====================================
+# === DIFFIE-HELLMAN KEY EXCHANGE ===
+# ====================================
+def diffie_hellman():
+    # Choose a large prime number (p) and a primitive root (g)
+    p = 23  # example small prime (for real use, pick a large prime)
+    g = 5   # primitive root modulo 23
+
+    print("\n--- Diffie-Hellman Key Exchange ---")
+    print(f"Publicly known values:\np = {p}, g = {g}")
+
+    # Alice chooses private key a
+    a = random.randint(1, p-1)
+    A = pow(g, a, p)  # A = g^a mod p
+    print(f"Alice's private key (a): {a}")
+    print(f"Alice's public key (A): {A}")
+
+    # Bob chooses private key b
+    b = random.randint(1, p-1)
+    B = pow(g, b, p)  # B = g^b mod p
+    print(f"Bob's private key (b): {b}")
+    print(f"Bob's public key (B): {B}")
+
+    # Exchange public keys A and B
+    # Compute shared secret keys
+    shared_key_alice = pow(B, a, p)  # (B^a) mod p
+    shared_key_bob = pow(A, b, p)    # (A^b) mod p
+
+    print(f"\nShared secret (computed by Alice): {shared_key_alice}")
+    print(f"Shared secret (computed by Bob):   {shared_key_bob}")
+
+    if shared_key_alice == shared_key_bob:
+        print("✅ Shared secret established successfully!")
+    else:
+        print("❌ Shared secret mismatch!")
+
+# =======================
+# === MAIN PROGRAM =====
+# =======================
+if __name__ == "__main__":
+    print("=== Cryptography Demonstration ===")
+    print("1. RSA Encryption/Decryption")
+    print("2. Diffie-Hellman Key Exchange")
+
+    choice = input("Enter choice (1 or 2): ").strip()
+
+    if choice == '1':
+        print("\nGenerating RSA keys...")
+        public_key, private_key = generate_keys()
+        print(f"Public Key: {public_key}")
+        print(f"Private Key: {private_key}")
+
+        message = input("\nEnter a message to encrypt: ")
+        encrypted_msg = encrypt(public_key, message)
+        print(f"\nEncrypted Message: {encrypted_msg}")
+
+        decrypted_msg = decrypt(private_key, encrypted_msg)
+        print(f"Decrypted Message: {decrypted_msg}")
+
+    elif choice == '2':
+        diffie_hellman()
+    else:
+        print("Invalid choice! Please select 1 or 2.")
+
+************************************************************************************************************************************************************************4
+Ass4 :MD5 - Hashing 
+
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+
+public class MD5Hashing {
+
+    // Method to generate MD5 hash from input string
+    public static String generateMD5(String input) {
+        try {
+            // Create MessageDigest instance for MD5
+            MessageDigest md = MessageDigest.getInstance("MD5");
+
+            // Convert input string to bytes and compute hash
+            byte[] messageDigest = md.digest(input.getBytes(StandardCharsets.UTF_8));
+
+            // Convert byte array into signum representation
+            BigInteger number = new BigInteger(1, messageDigest);
+
+            // Convert message digest into hex value
+            StringBuilder hexString = new StringBuilder(number.toString(16));
+
+            // Pad with leading zeros to get full 32 chars
+            while (hexString.length() < 32) {
+                hexString.insert(0, '0');
+            }
+
+            return hexString.toString();
+
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // Main method to test the MD5 hashing
+    public static void main(String[] args) {
+        String text = "Hello MD5";
+
+        System.out.println("Input Text: " + text);
+
+        String md5Hash = generateMD5(text);
+
+        System.out.println("MD5 Hash: " + md5Hash);
+    }
+}
+*****************************************************************************************************************************************************************************5
+Ass5 :Nikto 
+
+# Nikto Practical - Quick Commands (for Exam)
+
+# Step 1 - Install Nikto
+sudo apt update
+sudo apt install nikto -y
+
+# Verify installation
+nikto -h
+
+# Step 2 - Basic scan on test website (safe target)
+nikto -h http://testphp.vulnweb.com
+
+# Step 3 - Scan SSL/HTTPS website
+nikto -h https://pbs.org -ssl
+
+# Step 4 - Network discovery with Nmap (find subnet first)
+sudo ifconfig
+# Example: scan port 80 on local subnet and save output
+sudo nmap -p 80 10.0.2.0/24 -oG myscan.txt
+
+# Optional: view saved scan results
+cat myscan.txt
+
+# Step 5 - Install and start Apache locally (if no host has port 80 open)
+sudo apt install apache2 -y
+sudo service apache2 start
+
+# Step 6 - Scan local Apache server with Nikto
+nikto -h http://127.0.0.1
+
+# Optional: save Nikto output to a file
+nikto -h http://127.0.0.1 -o nikto_local_report.txt
+
+# Optional: verbose output
+nikto -h http://127.0.0.1 -v
+***************************************************************************************************************************************************************************6
+Ass6: digital signature using Java
+
+import java.security.*;
+
+public class a6digitalsignaturedemo {
+    public static void main(String[] args) {
+        try {
+            // Step 1: Generate key pair (public + private keys)
+            KeyPairGenerator keyGen = KeyPairGenerator.getInstance("DSA");
+            keyGen.initialize(2048); // key size
+            KeyPair pair = keyGen.generateKeyPair();
+            PrivateKey privateKey = pair.getPrivate();
+            PublicKey publicKey = pair.getPublic();
+
+            // Step 2: Create a Signature object and initialize it with the private key
+            Signature sign = Signature.getInstance("SHA256withDSA");
+            sign.initSign(privateKey);
+
+            // Step 3: Input message
+            String message = "This is a digital signature demo by Junaid ";
+            byte[] messageBytes = message.getBytes();
+
+            // Step 4: Supply the message to be signed
+            sign.update(messageBytes);
+
+            // Step 5: Generate the digital signature (signing)
+            byte[] digitalSignature = sign.sign();
+
+            // Step 6: Display signature in hexadecimal form
+            System.out.println("Original Message: " + message);
+            System.out.println("\nDigital Signature (Hex):");
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digitalSignature) {
+                sb.append(String.format("%02x", b));
+            }
+            System.out.println(sb.toString());
+
+            // Step 7: Verify the signature using the public key
+            Signature verifySign = Signature.getInstance("SHA256withDSA");
+            verifySign.initVerify(publicKey);
+            verifySign.update(messageBytes);
+
+            boolean isVerified = verifySign.verify(digitalSignature);
+
+            // Step 8: Display verification result
+            System.out.println("\nSignature Verified: " + isVerified);
+
+        } catch (Exception e) {
+            System.out.println("Error: " + e);
+        }
+    }
+}
+
+
+****************************************************************************************************************************************************************************7
+Ass7 : Nessus
+****************************************************************************************************************************************************************************8
+Ass8 : Wireshark
+------------------------------------------------------------
+BASIC COMMANDS (use in terminal)
+------------------------------------------------------------
+
+1. Check Wireshark version
+   wireshark --version
+
+2. Allow non-root capture permissions
+   sudo usermod -aG wireshark $USER
+   (then logout and log back in, or reboot)
+
+3. Launch Wireshark
+   wireshark &
+
+------------------------------------------------------------
+NETWORK CAPTURE STEPS
+------------------------------------------------------------
+
+1. Open Wireshark and select your active interface (for example, eth0 or wlan0)
+2. Start packet capture (double-click the interface)
+3. Open Firefox and visit:
+   https://chat.openai.com
+4. Observe packets in real time.
+
+------------------------------------------------------------
+APPLY FILTERS
+------------------------------------------------------------
+ 
+# Show DNS packets
+dns
+
+# Show TLS/HTTPS traffic
+tls
+
+# Show all traffic on HTTPS port
+tcp.port == 443
+
+# Show packets for a specific IP
+ip.addr == <resolved_IP>
+
+# Show plain HTTP traffic (for comparison)
+http
+
+------------------------------------------------------------
+EXTRA ACTIONS
+------------------------------------------------------------
+
+1. Right-click on a TLS packet → Follow → TCP Stream  
+   Observe encrypted data (to confirm TLS encryption).
+
+2. Expand “Client Hello” and “Server Hello” packets  
+   Note TLS version (for example, TLS 1.3), cipher suites, and certificate details.
+
+3. Stop capture after a few minutes and save the file as:
+   ChatGPT_capture.pcapng
+
+------------------------------------------------------------
+OPTIONAL NETWORK DISCOVERY
+------------------------------------------------------------
+
+Check your subnet:
+   ifconfig
+
+Discover live hosts (example for subnet 10.0.2.x):
+   sudo nmap -p 80 10.0.2.0/24 -oG myscan.txt
+
+------------------------------------------------------------
+RESULT / OBSERVATION NOTES
+------------------------------------------------------------
+
+- DNS resolves chat.openai.com to Cloudflare IPs.
+- TLS handshake is visible (TLS 1.3, encrypted payload).
+- No plaintext data observed; traffic is protected by HTTPS.
+- DNS queries may be visible unless DNS over HTTPS (DoH) is enabled.
+
+------------------------------------------------------------
+CONCLUSION
+------------------------------------------------------------
+
+Wireshark successfully captured DNS, TCP, and TLS traffic.
+ChatGPT communication was confirmed to be encrypted, with no plaintext leakage.
+This demonstrates the correct use of HTTPS and the role of Wireshark in
+vulnerability assessment and packet analysis.
+
+------------------------------------------------------------
+USEFUL FILTER REFERENCE
+------------------------------------------------------------
+
+dns
+tls
+tcp.port == 443
+ip.addr == x.x.x.x
+http
+arp
+
+
+****************************************************************************************************************************************************************************9
+*** 9: watermarking Cryptographic for image in python
+
+from PIL import Image
+import numpy as np
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import pad, unpad
+from Crypto.Random import get_random_bytes
+import hashlib
+import random
+import struct
+
+# ===== Helper functions =====
+
+def derive_key(password: str) -> bytes:
+    """Derive a 32-byte AES key from password using SHA-256"""
+    return hashlib.sha256(password.encode()).digest()
+
+def text_to_bits(data: bytes):
+    bits = []
+    for b in data:
+        for i in range(8):
+            bits.append((b >> (7 - i)) & 1)
+    return bits
+
+def bits_to_bytes(bits):
+    data = bytearray()
+    for i in range(0, len(bits), 8):
+        byte = 0
+        for b in bits[i:i+8]:
+            byte = (byte << 1) | b
+        # If the final chunk is less than 8 bits (shouldn't happen here), pad on the right.
+        if len(bits[i:i+8]) < 8:
+            byte <<= (8 - len(bits[i:i+8]))
+        data.append(byte)
+    return bytes(data)
+
+# ===== Watermarking =====
+
+def _seed_from_password(password: str):
+    # Use SHA-256 of password and convert to int for deterministic seeding
+    return int.from_bytes(hashlib.sha256(password.encode()).digest(), 'big')
+
+def embed_watermark(image_path, output_path, text, password):
+    # Load image
+    img = Image.open(image_path).convert('RGB')
+    arr = np.array(img)
+    h, w, _ = arr.shape
+    total_pixels = h * w
+
+    # Encrypt watermark text using AES-CBC
+    key = derive_key(password)
+    iv = get_random_bytes(16)
+    cipher = AES.new(key, AES.MODE_CBC, iv)
+    ciphertext = cipher.encrypt(pad(text.encode('utf-8'), AES.block_size))
+
+    payload = iv + ciphertext
+
+    # Prepend 4-byte big-endian length header so extractor knows exact length
+    length_header = struct.pack(">I", len(payload))  # 4 bytes
+    final_payload = length_header + payload
+
+    bits = text_to_bits(final_payload)
+
+    if len(bits) > total_pixels:
+        print("❌ Error: Image too small to hold watermark!")
+        print(f"Capacity (pixels): {total_pixels}, Required bits: {len(bits)}")
+        return
+
+    # Pseudo-random placement using a deterministic seed derived from password
+    seed = _seed_from_password(password)
+    rnd = random.Random(seed)
+    positions = list(range(total_pixels))
+    rnd.shuffle(positions)
+
+    flat_blue = arr[:, :, 2].flatten()
+
+    # Embed LSB of blue channel
+    for i, bit in enumerate(bits):
+        pos = positions[i]
+        flat_blue[pos] = (int(flat_blue[pos]) & 0xFE) | bit
+
+    arr[:, :, 2] = flat_blue.reshape((h, w))
+    watermarked = Image.fromarray(arr)
+    watermarked.save(output_path, 'PNG')
+    print(f"✅ Watermark embedded successfully into '{output_path}'")
+    print(f"  Payload bytes (iv+ciphertext): {len(payload)} (plus 4-byte length header)")
+
+def extract_watermark(image_path, password):
+    img = Image.open(image_path).convert('RGB')
+    arr = np.array(img)
+    h, w, _ = arr.shape
+    total_pixels = h * w
+
+    seed = _seed_from_password(password)
+    rnd = random.Random(seed)
+    positions = list(range(total_pixels))
+    rnd.shuffle(positions)
+
+    flat_blue = arr[:, :, 2].flatten()
+
+    # First read 4 bytes (32 bits) for the length header
+    if total_pixels < 32:
+        print("❌ Image too small to contain length header.")
+        return
+
+    length_bits = [(flat_blue[positions[i]] & 1) for i in range(32)]
+    length_bytes = bits_to_bytes(length_bits)
+    payload_len = struct.unpack(">I", length_bytes)[0]
+
+    # Now ensure we have enough capacity to read the full payload
+    total_needed_bits = 32 + (payload_len * 8)
+    if total_needed_bits > total_pixels:
+        print("❌ Image does not contain enough data for the declared payload length.")
+        print(f"  Declared payload length: {payload_len} bytes")
+        print(f"  Capacity (pixels): {total_pixels}, Needed bits: {total_needed_bits}")
+        return
+
+    # Read the full payload bits
+    payload_bits = [(flat_blue[positions[32 + i]] & 1) for i in range(payload_len * 8)]
+    payload = bits_to_bytes(payload_bits)
+
+    # Split IV and ciphertext
+    if len(payload) < 16:
+        print("❌ Extracted payload too short to contain IV + ciphertext.")
+        return
+
+    iv = payload[:16]
+    ciphertext = payload[16:]
+
+    key = derive_key(password)
+    try:
+        cipher = AES.new(key, AES.MODE_CBC, iv)
+        plaintext = unpad(cipher.decrypt(ciphertext), AES.block_size)
+        print("✅ Extracted Watermark Text:\n", plaintext.decode('utf-8'))
+    except Exception as e:
+        print("❌ Extraction failed or wrong password / corrupted payload.")
+        print("Error:", e)
+
+# ===== Main program =====
+
+if __name__ == "__main__":
+    print("=== Cryptographic Image Watermarking ===")
+    print("1. Embed watermark")
+    print("2. Extract watermark")
+    choice = input("Enter choice (1 or 2): ").strip()
+
+    if choice == '1':
+        img_path = input("Enter input image path (e.g., image.png): ").strip()
+        out_path = input("Enter output image path (e.g., watermarked.png): ").strip()
+        text = input("Enter watermark text: ")
+        pwd = input("Enter password: ")
+        embed_watermark(img_path, out_path, text, pwd)
+
+    elif choice == '2':
+        img_path = input("Enter watermarked image path: ").strip()
+        pwd = input("Enter password: ")
+        extract_watermark(img_path, pwd)
+
+    else:
+        print("Invalid choice.")
+
+
+
+
+
